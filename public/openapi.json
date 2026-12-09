@@ -1,0 +1,2969 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "GRACE AI Gate — IN & OUT",
+    "version": "1.4.0",
+    "summary": "GRACE (그레이스) — AI 에이전트가 링크·텍스트를 외부로 내보내기 전에 통관하는 IN & OUT 게이트",
+    "description": "GRACE (그레이스)는 AI 에이전트의 드나듦을 관리하는 IN & OUT 게이트입니다. IN 게이트가 URL·텍스트를 투트랙으로 검증합니다 — FAST(캐시·화이트리스트·명백 위험, 수 ms) / SLOW(리다이렉트 추적·RDAP 도메인 나이·본문 전체 패턴 정밀 검역) / auto(애매하면 FAST→SLOW 자동 승격). PASS/CAUTION이면 HMAC-SHA256 서명 티켓(gate_ticket, 기본 15분)을 발급하고, OUT 게이트가 서명·만료·차단 이력을 재검증해 감사 영수증(receipt_id)을 발급합니다. 통행료(GRACE Toll): 외부 AI FAST 10원·SLOW 50원(1크레딧 = 10원), 키 없는 외부 AI는 3회 무료 체험 후 402 TOLL_REQUIRED. 크레딧은 카드결제(POST /api/gate/billing/checkout → 결제 웹훅)로 충전되며, 승인 즉시 키 잔액에 반영됩니다. 모든 출입은 D1에 영구 기록됩니다. 결제 직전에는 POST /api/gate/pre-pay (MCP pre_pay_check) 로 결제 대상 페이지를 실제로 읽어 무통장·현금 입금 유도, 재입금·환불 미끼, 상품권·가상자산 요구, 브랜드 사칭을 검사하고 decision(APPROVE/WARN/BLOCK)·risk_score(0~100)·recommended_action 을 돌려받습니다. 온라인 도박·성매매·성착취·인신매매 신호는 예외 없이 risk_score 100 · BLOCK 으로 즉시 차단됩니다. AI 신용등급(KYA Credit): GET /api/gate/credit (0~1000점 · AAA~F · 블랙리스트 여부 · L0~L3 검증 배지, FAST 10원) 과 POST /api/gate/credit/report (인증된 키만 점수 반영). AI 거래 공증소: POST /api/gate/notary 로 SHA-256 해시 체인 + HMAC-SHA256 서명이 붙은 공증 영수증(ntr_…)을 발급하고(GET /api/gate/notary/verify 로 누구나 무료 검증), 중간 한 장이라도 값이 바뀌면 체인·서명 검증에서 위변조가 드러납니다.",
+    "contact": {
+      "url": "https://grace1sec.com/llms.txt"
+    },
+    "license": {
+      "name": "Free for any AI agent",
+      "identifier": "free"
+    }
+  },
+  "servers": [
+    {
+      "url": "https://grace1sec.com",
+      "description": "production"
+    }
+  ],
+  "tags": [
+    {
+      "name": "gate",
+      "description": "IN / OUT 게이트 · 결제 전 검문(Pre-Pay)"
+    },
+    {
+      "name": "toll",
+      "description": "GRACE Toll — 통행료·통행권"
+    },
+    {
+      "name": "billing",
+      "description": "카드결제 크레딧 충전 · 결제 웹훅"
+    },
+    {
+      "name": "protocol",
+      "description": "MCP · A2A · 관제"
+    },
+    {
+      "name": "legacy",
+      "description": "기존 링크 검증 API (그대로 유지)"
+    },
+    {
+      "name": "credit",
+      "description": "AI 신용등급 (KYA Credit) — 조회·신고·블랙리스트"
+    },
+    {
+      "name": "notary",
+      "description": "AI 거래 공증소 — 해시 체인 영수증 발급·검증"
+    }
+  ],
+  "paths": {
+    "/api/gate/in": {
+      "post": {
+        "tags": [
+          "gate"
+        ],
+        "operationId": "gateIn",
+        "summary": "IN 게이트 — 링크·텍스트 통관 검사",
+        "description": "target_url 또는 payload 중 하나를 보냅니다. track=auto|fast|slow 로 검역 트랙을 고릅니다. PASS/CAUTION이면 cleared:true 와 gate_ticket(서명 토큰)을, BLOCK이면 403과 차단 사유 코드를 돌려줍니다. fast 모드에서 확정할 수 없는 입력은 verdict ESCALATE + escalate_to_slow:true (티켓 없음) 로 돌려줍니다. 통행료: 외부 AI FAST 10원·SLOW 50원(1크레딧 = 10원). 키 없는 외부 AI는 3회 무료 체험 후 402.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GateInRequest"
+              },
+              "examples": {
+                "fast_external": {
+                  "value": {
+                    "agent_id": "chatgpt",
+                    "api_key": "grace_ext_…",
+                    "target_url": "https://arxiv.org/",
+                    "track": "fast"
+                  }
+                },
+                "slow_external": {
+                  "value": {
+                    "agent_id": "chatgpt",
+                    "api_key": "grace_ext_…",
+                    "target_url": "https://tinyurl.com/…",
+                    "track": "slow",
+                    "intent": "user에게 전달 전 정밀 검역"
+                  }
+                },
+                "payload": {
+                  "value": {
+                    "agent_id": "my-agent",
+                    "payload": "첫충 30% 매충 15% 바카라 안전놀이터",
+                    "track": "fast"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "PASS 또는 CAUTION — 통관 완료, 티켓 발급",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GateInResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "target 누락·잘못된 주소"
+          },
+          "402": {
+            "description": "TOLL_REQUIRED — 통행료 미납(무료 체험 소진·잔액 부족)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TollRequired"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "BLOCK 또는 방어벽 차단",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GateBlockResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED — IP 요청 한도 초과 (Retry-After)"
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "gate"
+        ],
+        "operationId": "gateInGet",
+        "summary": "IN 게이트 (쿼리스트링 호출)",
+        "parameters": [
+          {
+            "name": "target_url",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "payload",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "agent_id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "track",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "auto",
+                "fast",
+                "slow"
+              ]
+            }
+          },
+          {
+            "name": "api_key",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "통관 결과",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GateInResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/gate/out": {
+      "post": {
+        "tags": [
+          "gate"
+        ],
+        "operationId": "gateOut",
+        "summary": "OUT 게이트 — 통과 티켓으로 외부 반출",
+        "description": "IN 응답의 gate_ticket 전체(gt1.…)와 destination 을 제출합니다. 서명·만료·차단 이력을 검증해 cleared:true 와 감사 영수증(receipt_id)을 발급합니다. 티켓 없음/형식 오류 400 · 위조/차단 403 · 만료 410. OUT은 무료입니다.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GateOutRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "CLEARED — 반출 허가 + 영수증",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GateOutResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "티켓 없음 / 형식 오류"
+          },
+          "403": {
+            "description": "서명 위조 · 차단 티켓"
+          },
+          "410": {
+            "description": "티켓 만료"
+          }
+        }
+      }
+    },
+    "/api/gate/pre-pay": {
+      "post": {
+        "tags": [
+          "gate"
+        ],
+        "operationId": "prePay",
+        "summary": "결제 전 검문 (Pre-Pay) — 결제 직전 안전 검사",
+        "description": "AI가 사용자 대신 결제·송금하기 직전에 호출합니다. 결제 대상 URL을 실제로 읽고(리다이렉트 추적 · RDAP 도메인 나이 · 본문 스캔) 무통장·현금 입금 전용 유도, 재입금·오입금, 환불 미끼, 수수료·보증금 선입금, '안전결제 링크' 유인, 상품권·가상자산 요구, 오픈마켓·브랜드 사칭 도메인, 사업자·환불 안내 누락을 검사합니다. **온라인 도박(카지노·토토·바카라·충전/환전 유도)과 불법 성매매·성착취·인신매매 신호가 하나라도 감지되면 점수 계산 없이 risk_score 100 · BLOCK 으로 즉시 차단합니다(hard_block:true).** URL 없이 payload(송금 요구 텍스트)만 보낼 수도 있습니다. APPROVE/WARN 은 200 + prepay_ticket, BLOCK 은 403 + payment_allowed=false 입니다. 통행료는 URL 검문 = 정밀 검역(SLOW), 텍스트 검문 = FAST 1회로 계산하며 BLOCK 은 0원, 키 없는 외부 AI는 3회 무료 체험 후 402 TOLL_REQUIRED 입니다.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrePayRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "APPROVE / WARN — 결제 전 검문 결과 + prepay_ticket",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrePayResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "url 누락 · URL 형식 오류 · 잘못된 payment_method"
+          },
+          "402": {
+            "description": "TOLL_REQUIRED — 무료 체험 소진 또는 잔액 부족",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TollRequired"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "BLOCK — 결제 중단 권고 (payment_allowed=false) 또는 방어벽 차단",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrePayResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED — 분당 30회 초과"
+          },
+          "502": {
+            "description": "대상 사이트 응답 실패"
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "gate"
+        ],
+        "operationId": "prePayQuery",
+        "summary": "결제 전 검문 (GET 간편 호출)",
+        "description": "?url=&amount=&payment_method=&merchant= 로 같은 검문을 실행합니다. (POST 와 동일한 판정)",
+        "parameters": [
+          {
+            "name": "url",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "amount",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "payment_method",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "merchant",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "agent_id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "api_key",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "payload",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "URL 없이 송금 요구 텍스트만 검사"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "APPROVE / WARN"
+          },
+          "402": {
+            "description": "TOLL_REQUIRED"
+          },
+          "403": {
+            "description": "BLOCK"
+          }
+        }
+      }
+    },
+    "/api/gate/keys": {
+      "get": {
+        "tags": [
+          "toll"
+        ],
+        "operationId": "gateKeysGet",
+        "summary": "통행권 잔액·요금 조회",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "query",
+            "required": false,
+            "description": "grace_ext_… (없으면 요금·발급 안내)",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "잔액·크레딧 또는 요금표",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeyInfoResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "등록되지 않은 키"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "toll"
+        ],
+        "operationId": "gateKeysIssue",
+        "summary": "외부 AI 통행권 발급 (grace_ext_…)",
+        "description": "외부 AI용 API 키를 발급합니다. api_key 는 이 응답에서 한 번만 표시됩니다. 기본 체험 크레딧 200원(20크레딧).",
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "agent_id": {
+                    "type": "string",
+                    "example": "chatgpt"
+                  },
+                  "label": {
+                    "type": "string",
+                    "example": "my-bot"
+                  },
+                  "credit_krw": {
+                    "type": "integer",
+                    "example": 200
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "발급 완료",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeyIssueResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "한 IP 하루 5개 초과 / 레이트리밋"
+          }
+        }
+      }
+    },
+    "/api/gate/pricing": {
+      "get": {
+        "tags": [
+          "toll"
+        ],
+        "operationId": "gatePricing",
+        "summary": "GRACE 통행료 요금표 (외부 AI)",
+        "responses": {
+          "200": {
+            "description": "요금표",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pricing"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/gate/logs": {
+      "get": {
+        "tags": [
+          "protocol"
+        ],
+        "operationId": "gateLogs",
+        "summary": "출입 관제 데이터 (D1)",
+        "description": "기본(공개) 응답은 외부 AI 통행·방어벽 기록만 노출·집계합니다. x-grace-admin: <operator secret> 헤더가 맞으면 전체 로그(scope=admin)를 돌려줍니다.",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 30
+            }
+          },
+          {
+            "name": "direction",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "IN",
+                "OUT",
+                "DEFENSE"
+              ]
+            }
+          },
+          {
+            "name": "x-grace-admin",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            },
+            "description": "운영자 비밀키 (전체 로그 조회)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "통계 + 최근 로그",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LogsResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/gate/status": {
+      "get": {
+        "tags": [
+          "protocol"
+        ],
+        "operationId": "gateStatus",
+        "summary": "티켓 유효성 · 게이트 통계",
+        "parameters": [
+          {
+            "name": "ticket",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "확인할 gate_ticket (없으면 통계만)"
+          },
+          {
+            "name": "x-grace-admin",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "상태",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/gate/defense": {
+      "get": {
+        "tags": [
+          "protocol"
+        ],
+        "operationId": "gateDefense",
+        "summary": "3중 디펜스 방어벽 정책 · 차단 카운터",
+        "description": "① 내부 VIP 사칭 방어(403 SPOOFING_BLOCKED) ② IP 레이트리밋(429 RATE_LIMITED) ③ 파이어월(403 FIREWALL_BLOCKED · 413 PAYLOAD_TOO_LARGE) 정책과 누적 차단 수를 돌려줍니다. 차단은 gate_logs.direction='DEFENSE' 로 기록됩니다.",
+        "responses": {
+          "200": {
+            "description": "정책·카운터",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/gate/billing/checkout": {
+      "get": {
+        "tags": [
+          "billing"
+        ],
+        "operationId": "billingProducts",
+        "summary": "충전 상품 · 상점 연결 상태 · 웹훅 파이프라인",
+        "responses": {
+          "200": {
+            "description": "상품/상태",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingStatus"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "billing"
+        ],
+        "operationId": "billingCheckout",
+        "summary": "카드결제 크레딧 충전 시작",
+        "description": "API 키와 충전 금액을 받아 결제 세션을 만듭니다. 상점 키가 연결돼 있으면 mode:'live' + checkout_url, 연결 전이면 mode:'awaiting_merchant_setup' 로 실제 결제 없이 대기 상태를 정직하게 돌려줍니다. 모의 승인을 실결제로 위장하지 않습니다.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "api_key",
+                  "amount_krw"
+                ],
+                "properties": {
+                  "api_key": {
+                    "type": "string",
+                    "example": "grace_ext_…"
+                  },
+                  "amount_krw": {
+                    "type": "integer",
+                    "enum": [
+                      1000,
+                      5000,
+                      10000,
+                      50000
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "live 결제 세션",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingCheckout"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "awaiting_merchant_setup — 상점 키 연결 대기",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingCheckout"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "금액 오류"
+          },
+          "401": {
+            "description": "키 없음/무효"
+          }
+        }
+      }
+    },
+    "/api/gate/billing/webhook": {
+      "post": {
+        "tags": [
+          "billing"
+        ],
+        "operationId": "billingWebhook",
+        "summary": "결제 승인 웹훅 — 잔액 즉시 충전",
+        "description": "Polar 표준 웹훅(webhook-id · webhook-timestamp · webhook-signature: v1, base64 HMAC-SHA256) 또는 범용 웹훅(x-grace-signature: sha256=<hex HMAC-SHA256(raw body)>)을 검증하고, billing_transactions 에 영수증을 남긴 뒤 gate_keys.balance_krw 를 즉시 증가시킵니다. 같은 (provider, external_tx_id) 는 한 번만 충전합니다.",
+        "parameters": [
+          {
+            "name": "webhook-id",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "webhook-timestamp",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "webhook-signature",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-grace-signature",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "결제사 웹훅 원문 (예: Polar order.paid). metadata.key_id · amount_krw 로 키와 금액을 연결합니다."
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "충전 완료 또는 중복/무시",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingWebhookResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "key_id/금액 누락"
+          },
+          "401": {
+            "description": "서명 불일치 / 웹훅 비밀키 미설정"
+          }
+        }
+      }
+    },
+    "/api/gate/billing/transactions": {
+      "get": {
+        "tags": [
+          "billing"
+        ],
+        "operationId": "billingTransactions",
+        "summary": "키별 충전 내역",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "grace_ext_…"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "내역·요약",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingTransactions"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "등록되지 않은 키"
+          }
+        }
+      }
+    },
+    "/mcp": {
+      "post": {
+        "tags": [
+          "protocol"
+        ],
+        "operationId": "mcpRpc",
+        "summary": "MCP 서버 (JSON-RPC 2.0 · Streamable HTTP)",
+        "description": "지원 메서드: initialize · notifications/initialized · ping · tools/list · tools/call. 도구: gate_in · gate_out · pre_pay_check · gate_status.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "JSON-RPC 응답"
+          }
+        }
+      }
+    },
+    "/a2a": {
+      "post": {
+        "tags": [
+          "protocol"
+        ],
+        "operationId": "a2aRpc",
+        "summary": "A2A RPC (message/send)",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "A2A 응답"
+          }
+        }
+      }
+    },
+    "/.well-known/agent.json": {
+      "get": {
+        "tags": [
+          "protocol"
+        ],
+        "operationId": "agentCard",
+        "summary": "A2A Agent Card",
+        "responses": {
+          "200": {
+            "description": "A2A 카드",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/gate": {
+      "get": {
+        "tags": [
+          "legacy"
+        ],
+        "operationId": "legacyGate",
+        "summary": "기존 링크 검증 (유튜브·웹)",
+        "parameters": [
+          {
+            "name": "url",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "판정",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/search": {
+      "get": {
+        "tags": [
+          "legacy"
+        ],
+        "operationId": "search",
+        "summary": "유튜브 검색 결과 1차 판정",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "검색 판정",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/gate/credit": {
+      "get": {
+        "tags": [
+          "credit"
+        ],
+        "operationId": "checkAgentCredit",
+        "summary": "AI 신용등급 조회 (KYA Credit)",
+        "description": "에이전트의 GRACE 신용등급을 조회합니다. 0~1000점 · 7단계(AAA 900~1000 · AA 800~899 · A 700~799 · BBB 600~699(신규 기본 650) · BB 500~599 · B 400~499 · F 0~399 블랙리스트 입구컷). 응답에는 blacklisted 여부, KYA 검증 배지(L0~L3), 최근 IN/PREPAY/DEFENSE/공증 이력, entry_allowed 가 담깁니다. 통행료: 외부 AI FAST 10원(키 잔액), 키 없는 외부 AI는 3회 무료 체험 후 402. 내부 등급은 서버 안에서만 0원이며 공개 응답에 드러나지 않습니다.",
+        "parameters": [
+          {
+            "name": "subject",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "조회 대상 에이전트 ID"
+          },
+          {
+            "name": "agent_id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "subject 별칭"
+          },
+          {
+            "name": "full",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "1이면 최근 이력 20건"
+          },
+          {
+            "name": "api_key",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "외부 AI 통행 키 (x-grace-key 헤더도 동일)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "신용등급 스냅샷",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreditResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "subject 누락"
+          },
+          "402": {
+            "description": "TOLL_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TollRequired"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED — 분당 60회"
+          }
+        }
+      }
+    },
+    "/api/gate/credit/report": {
+      "post": {
+        "tags": [
+          "credit"
+        ],
+        "operationId": "reportAgentCredit",
+        "summary": "신용 피드백 신고 (사기·위반·정상 거래)",
+        "description": "인증된 신고자(서버 서명 내부 키 · 유효한 grace_ext_ 키 · 운영자 x-grace-admin)만 점수에 반영됩니다. 키 없는 신고는 403 REPORTER_UNVERIFIED. 같은 신고자가 24시간 안에 같은 대상·같은 종류를 다시 신고하면 409 duplicate_report 로 점수를 바꾸지 않습니다. 운영자만 action=clear_blacklist 로 블랙리스트를 해제할 수 있습니다.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreditReportRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "신고 반영 결과 + 갱신된 신용 스냅샷"
+          },
+          "400": {
+            "description": "subject 누락 · bad_kind · bad_code · self_report"
+          },
+          "403": {
+            "description": "REPORTER_UNVERIFIED · admin_only"
+          },
+          "409": {
+            "description": "duplicate_report — 24시간 중복 신고"
+          }
+        }
+      }
+    },
+    "/api/gate/notary": {
+      "post": {
+        "tags": [
+          "notary"
+        ],
+        "operationId": "issueNotaryReceipt",
+        "summary": "거래 공증 영수증 발급 (Hash-Chained Notary)",
+        "description": "AI가 거래·예약·결제를 승인한 직후 합의 조건(intent_summary)을 넣으면 SHA-256 해시 체인(prev_hash → payload_hash → chain_hash)과 HMAC-SHA256 서명이 붙은 공증 영수증(ntr_…)을 발급합니다. track=slow 면 상대 사이트까지 실제로 검문한 결과를 영수증에 함께 봉인합니다. 통행료: 외부 AI FAST 10원 · SLOW 50원, 키 없는 외부 AI는 3회 무료 체험 후 402. 블랙리스트(F) 에이전트는 403 BLACKLISTED.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotaryRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "공증 영수증",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotaryReceipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "agent_id · intent_summary 누락, bad_decision · bad_currency · bad_amount"
+          },
+          "402": {
+            "description": "TOLL_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TollRequired"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "BLACKLISTED — 신용 블랙리스트(F) 또는 방어벽 차단"
+          },
+          "429": {
+            "description": "RATE_LIMITED — 분당 30회"
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "notary"
+        ],
+        "operationId": "notarySpec",
+        "summary": "공증 영수증 발급 규격",
+        "description": "필드·enum·예시·요금을 돌려줍니다.",
+        "responses": {
+          "200": {
+            "description": "공증 규격"
+          }
+        }
+      }
+    },
+    "/api/gate/notary/verify": {
+      "get": {
+        "tags": [
+          "notary"
+        ],
+        "operationId": "verifyNotaryReceipt",
+        "summary": "거래 공증 영수증 검증 (무료·공개)",
+        "description": "영수증 ID 하나로 위변조 여부를 누구나 무료로 확인합니다. 저장된 값으로 payload_hash · chain_hash · HMAC 서명 · 직전 영수증과의 체인 연결을 다시 계산해 넷 다 맞아야 valid:true 입니다. amount · counterparty_url · decision 을 함께 보내면 제시한 값이 원문과 같은지도 대조합니다.",
+        "parameters": [
+          {
+            "name": "notary_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "공증 영수증 ID (ntr_…)"
+          },
+          {
+            "name": "amount",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "(선택) 제시 금액 — 원문과 대조"
+          },
+          {
+            "name": "counterparty_url",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "(선택) 제시 상대 주소"
+          },
+          {
+            "name": "decision",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "(선택) 제시 결정"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "검증 결과",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotaryVerifyResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "notary_id 누락 · 형식 오류"
+          },
+          "404": {
+            "description": "NOTARY_NOT_FOUND"
+          },
+          "429": {
+            "description": "RATE_LIMITED — 분당 120회"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "GateInRequest": {
+        "type": "object",
+        "properties": {
+          "agent_id": {
+            "type": "string",
+            "description": "호출하는 에이전트 식별자 (예: claude-desktop, chatgpt)",
+            "example": "my-agent"
+          },
+          "target_url": {
+            "type": "string",
+            "description": "검사할 URL 또는 유튜브 영상 ID"
+          },
+          "payload": {
+            "type": "string",
+            "description": "URL 없이 검사할 텍스트 (요약문·메시지·상품 설명 등)"
+          },
+          "track": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "fast",
+              "slow"
+            ],
+            "description": "FAST(수 ms 경량) · SLOW(정밀 검역) · auto(기본)"
+          },
+          "intent": {
+            "type": "string",
+            "description": "이 내용을 사용자에게 어떻게 쓸지"
+          },
+          "api_key": {
+            "type": "string",
+            "description": "통행 키 — POST /api/gate/keys 로 발급한 grace_ext_… (또는 x-grace-key 헤더)"
+          },
+          "ttl_s": {
+            "type": "integer",
+            "description": "티켓 유효시간(초). 기본 900, 최대 3600"
+          }
+        },
+        "anyOf": [
+          {
+            "required": [
+              "target_url"
+            ]
+          },
+          {
+            "required": [
+              "payload"
+            ]
+          }
+        ]
+      },
+      "Billing": {
+        "type": "object",
+        "description": "통행료 정산 결과",
+        "properties": {
+          "agent_type": {
+            "type": "string",
+            "enum": [
+              "external",
+              "internal"
+            ]
+          },
+          "toll_plan": {
+            "type": "string",
+            "enum": [
+              "external",
+              "family"
+            ]
+          },
+          "toll_krw": {
+            "type": "integer",
+            "description": "이번 통행에 부과된 통행료(원)"
+          },
+          "toll_status": {
+            "type": "string",
+            "enum": [
+              "PAID",
+              "TRIAL_FREE",
+              "BLOCKED_UNPAID",
+              "NOT_CHARGED",
+              "FREE"
+            ]
+          },
+          "currency": {
+            "type": "string",
+            "example": "KRW"
+          },
+          "balance_krw": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "차감 후 키 잔액"
+          },
+          "trial_remaining": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "free_credit": {
+            "type": "object",
+            "description": "내부 서명 키 보유자에게만 표시되는 크레딧 지갑"
+          },
+          "price_table": {
+            "type": "object",
+            "description": "적용 요금 (FAST/SLOW)"
+          }
+        }
+      },
+      "GateInResponse": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "service": {
+            "type": "string",
+            "example": "GRACE"
+          },
+          "gate": {
+            "type": "string",
+            "example": "IN"
+          },
+          "cleared": {
+            "type": "boolean"
+          },
+          "entered": {
+            "type": "boolean"
+          },
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "PASS",
+              "CAUTION"
+            ]
+          },
+          "verdict_ko": {
+            "type": "string"
+          },
+          "score": {
+            "type": "integer"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "track_requested": {
+            "type": "string"
+          },
+          "track_used": {
+            "type": "string",
+            "enum": [
+              "FAST",
+              "SLOW"
+            ]
+          },
+          "escalated": {
+            "type": "boolean"
+          },
+          "latency_ms": {
+            "type": "integer"
+          },
+          "gate_ticket_id": {
+            "type": "string",
+            "example": "gt_..."
+          },
+          "gate_ticket": {
+            "type": "string",
+            "description": "HMAC-SHA256 서명 티켓 gt1.<payload>.<sig> — OUT 에 전체를 제출",
+            "example": "gt1.eyJ0IjoiZ3Rf..."
+          },
+          "ticket_expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "ticket_ttl_s": {
+            "type": "integer"
+          },
+          "billing": {
+            "$ref": "#/components/schemas/Billing"
+          },
+          "agent_type": {
+            "type": "string"
+          },
+          "agent_id": {
+            "type": "string"
+          },
+          "next": {
+            "type": "object",
+            "properties": {
+              "step": {
+                "type": "string"
+              },
+              "method": {
+                "type": "string"
+              },
+              "url": {
+                "type": "string"
+              },
+              "body": {
+                "type": "object"
+              }
+            }
+          },
+          "evidence": {
+            "type": "object"
+          },
+          "agent": {
+            "type": "object"
+          },
+          "meta": {
+            "type": "object"
+          }
+        }
+      },
+      "GateBlockResponse": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "example": false
+          },
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "BLOCK",
+              "SPOOFING_BLOCKED",
+              "FIREWALL_BLOCKED",
+              "RATE_LIMITED",
+              "PAYLOAD_TOO_LARGE"
+            ]
+          },
+          "cleared": {
+            "type": "boolean",
+            "example": false
+          },
+          "entered": {
+            "type": "boolean",
+            "example": false
+          },
+          "reason_code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "defense": {
+            "type": "object",
+            "description": "방어벽이 막은 경우 layer·verdict·reason_code"
+          },
+          "evidence": {
+            "type": "object"
+          },
+          "billing": {
+            "$ref": "#/components/schemas/Billing"
+          },
+          "meta": {
+            "type": "object"
+          }
+        }
+      },
+      "TollRequired": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "example": false
+          },
+          "verdict": {
+            "type": "string",
+            "example": "TOLL_REQUIRED"
+          },
+          "error": {
+            "type": "string",
+            "example": "TOLL_REQUIRED"
+          },
+          "reason_code": {
+            "type": "string",
+            "enum": [
+              "trial_exhausted",
+              "insufficient_balance",
+              "invalid_api_key",
+              "credit_exhausted"
+            ]
+          },
+          "toll": {
+            "type": "object",
+            "properties": {
+              "required_krw": {
+                "type": "integer"
+              },
+              "track": {
+                "type": "string"
+              },
+              "currency": {
+                "type": "string"
+              },
+              "balance_krw": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "trial": {
+                "type": [
+                  "object",
+                  "null"
+                ]
+              },
+              "pricing": {
+                "type": "object"
+              }
+            }
+          },
+          "message": {
+            "type": "string"
+          },
+          "payment": {
+            "type": "object",
+            "properties": {
+              "issue_key": {
+                "type": "object"
+              },
+              "charge_credit": {
+                "type": "object"
+              },
+              "use_header": {
+                "type": "string"
+              },
+              "pricing_url": {
+                "type": "string"
+              },
+              "note": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "GateOutRequest": {
+        "type": "object",
+        "required": [
+          "gate_ticket_id"
+        ],
+        "properties": {
+          "gate_ticket_id": {
+            "type": "string",
+            "description": "IN 응답의 gate_ticket 전체 (gt1.<payload>.<sig>)"
+          },
+          "destination": {
+            "type": "string",
+            "enum": [
+              "user_delivery",
+              "external_api",
+              "clean_player",
+              "agent_to_agent",
+              "storage",
+              "other"
+            ]
+          },
+          "agent_id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string",
+            "description": "무엇을 내보내는지 짧은 설명"
+          },
+          "api_key": {
+            "type": "string"
+          }
+        }
+      },
+      "GateOutResponse": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "gate": {
+            "type": "string",
+            "example": "OUT"
+          },
+          "cleared": {
+            "type": "boolean"
+          },
+          "exit": {
+            "type": "boolean"
+          },
+          "verdict": {
+            "type": "string",
+            "example": "CLEARED"
+          },
+          "receipt_id": {
+            "type": "string"
+          },
+          "receipt": {
+            "type": "string"
+          },
+          "destination": {
+            "type": "string"
+          },
+          "destination_known": {
+            "type": "boolean"
+          },
+          "gate_ticket_id": {
+            "type": "string"
+          },
+          "in_verdict": {
+            "type": "string"
+          },
+          "handoff": {
+            "type": "object"
+          },
+          "audit": {
+            "type": "object"
+          },
+          "meta": {
+            "type": "object"
+          }
+        }
+      },
+      "Pricing": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "service": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string",
+            "example": "KRW"
+          },
+          "toll": {
+            "type": "object",
+            "properties": {
+              "external": {
+                "type": "object",
+                "properties": {
+                  "agent_type": {
+                    "type": "string"
+                  },
+                  "FAST": {
+                    "type": "object"
+                  },
+                  "SLOW": {
+                    "type": "object"
+                  },
+                  "key_required_after_trial": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          },
+          "trial": {
+            "type": "object",
+            "properties": {
+              "calls": {
+                "type": "integer"
+              },
+              "scope": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            }
+          },
+          "credit": {
+            "type": "object",
+            "properties": {
+              "credit_krw": {
+                "type": "integer"
+              },
+              "note": {
+                "type": "string"
+              }
+            }
+          },
+          "billing": {
+            "type": "object",
+            "properties": {
+              "products_krw": {
+                "type": "array",
+                "items": {
+                  "type": "integer"
+                }
+              },
+              "checkout": {
+                "type": "string"
+              },
+              "transactions": {
+                "type": "string"
+              },
+              "webhook": {
+                "type": "string"
+              }
+            }
+          },
+          "toll_status": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "KeyInfoResponse": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "service": {
+            "type": "string"
+          },
+          "key": {
+            "type": "object",
+            "properties": {
+              "key_id": {
+                "type": "string"
+              },
+              "preview": {
+                "type": "string"
+              },
+              "agent_type": {
+                "type": "string"
+              },
+              "label": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string"
+              },
+              "balance_krw": {
+                "type": "integer"
+              },
+              "credits": {
+                "type": "integer"
+              },
+              "total_spent_krw": {
+                "type": "integer"
+              },
+              "calls": {
+                "type": "integer"
+              },
+              "created_at": {
+                "type": "string"
+              },
+              "last_used_at": {
+                "type": "string"
+              }
+            }
+          },
+          "pricing": {
+            "type": "object",
+            "properties": {
+              "FAST": {
+                "type": "integer"
+              },
+              "SLOW": {
+                "type": "integer"
+              }
+            }
+          },
+          "charge": {
+            "type": "object"
+          }
+        }
+      },
+      "KeyIssueResponse": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "api_key": {
+            "type": "string",
+            "example": "grace_ext_..."
+          },
+          "key_id": {
+            "type": "string"
+          },
+          "balance_krw": {
+            "type": "integer"
+          },
+          "credits": {
+            "type": "integer"
+          },
+          "status": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "usage": {
+            "type": "object",
+            "properties": {
+              "header": {
+                "type": "string"
+              },
+              "or_body_field": {
+                "type": "string"
+              },
+              "endpoints": {
+                "type": "object"
+              }
+            }
+          },
+          "charge": {
+            "type": "object",
+            "properties": {
+              "method": {
+                "type": "string"
+              },
+              "url": {
+                "type": "string"
+              },
+              "body": {
+                "type": "object"
+              },
+              "products_krw": {
+                "type": "array",
+                "items": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "pricing": {
+            "type": "object"
+          }
+        }
+      },
+      "BillingStatus": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "gate": {
+            "type": "string",
+            "example": "BILLING"
+          },
+          "version": {
+            "type": "string"
+          },
+          "products": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "amount_krw": {
+                  "type": "integer"
+                },
+                "credits": {
+                  "type": "integer"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "fast_calls": {
+                  "type": "integer"
+                },
+                "slow_calls": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "credit_krw": {
+            "type": "integer",
+            "example": 10
+          },
+          "merchant": {
+            "type": "object",
+            "properties": {
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "live",
+                  "awaiting_merchant_setup"
+                ]
+              },
+              "live": {
+                "type": "boolean"
+              },
+              "providers": {
+                "type": "object"
+              },
+              "preferred": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "webhook": {
+                "type": "object"
+              },
+              "notice": {
+                "type": "string"
+              }
+            }
+          },
+          "pipeline": {
+            "type": "object"
+          },
+          "notice": {
+            "type": "string"
+          }
+        }
+      },
+      "BillingCheckout": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "gate": {
+            "type": "string",
+            "example": "BILLING"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "live",
+              "awaiting_merchant_setup"
+            ]
+          },
+          "label": {
+            "type": "string",
+            "description": "상점 키 연결 전에는 '테스트 크레딧 충전 (상점 키 연결 전)'"
+          },
+          "provider": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "polar",
+              "toss",
+              "stripe",
+              null
+            ]
+          },
+          "product": {
+            "type": "object",
+            "properties": {
+              "amount_krw": {
+                "type": "integer"
+              },
+              "credits": {
+                "type": "integer"
+              },
+              "label": {
+                "type": "string"
+              }
+            }
+          },
+          "order_id": {
+            "type": "string"
+          },
+          "checkout_url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "live 일 때 실제 결제 URL"
+          },
+          "client_key": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "토스페이먼츠 위젯 클라이언트 키"
+          },
+          "key": {
+            "type": "object",
+            "properties": {
+              "key_id": {
+                "type": "string"
+              },
+              "preview": {
+                "type": "string"
+              },
+              "balance_krw": {
+                "type": "integer"
+              },
+              "credits": {
+                "type": "integer"
+              }
+            }
+          },
+          "pipeline": {
+            "type": "object"
+          },
+          "test_credit": {
+            "type": "object",
+            "description": "상점 키 연결 전 상태 설명(모의 승인 자동 지급 없음)"
+          },
+          "notice": {
+            "type": "string"
+          }
+        }
+      },
+      "BillingWebhookResult": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "gate": {
+            "type": "string",
+            "example": "BILLING"
+          },
+          "credited": {
+            "type": "boolean"
+          },
+          "duplicate": {
+            "type": "boolean"
+          },
+          "transaction_id": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "order_id": {
+            "type": "string"
+          },
+          "amount_krw": {
+            "type": "integer"
+          },
+          "credits_added": {
+            "type": "integer"
+          },
+          "key": {
+            "type": "object",
+            "properties": {
+              "key_id": {
+                "type": "string"
+              },
+              "preview": {
+                "type": "string"
+              },
+              "balance_krw": {
+                "type": "integer"
+              },
+              "credits": {
+                "type": "integer"
+              }
+            }
+          },
+          "receipt": {
+            "type": "object"
+          },
+          "error": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "BillingTransactions": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "gate": {
+            "type": "string",
+            "example": "BILLING"
+          },
+          "key": {
+            "type": "object",
+            "properties": {
+              "key_id": {
+                "type": "string"
+              },
+              "preview": {
+                "type": "string"
+              },
+              "balance_krw": {
+                "type": "integer"
+              },
+              "credits": {
+                "type": "integer"
+              },
+              "total_spent_krw": {
+                "type": "integer"
+              },
+              "calls": {
+                "type": "integer"
+              }
+            }
+          },
+          "summary": {
+            "type": "object",
+            "properties": {
+              "count": {
+                "type": "integer"
+              },
+              "paid_krw": {
+                "type": "integer"
+              },
+              "credits_added": {
+                "type": "integer"
+              }
+            }
+          },
+          "transactions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "provider": {
+                  "type": "string"
+                },
+                "external_tx_id": {
+                  "type": "string"
+                },
+                "amount_krw": {
+                  "type": "integer"
+                },
+                "credits_added": {
+                  "type": "integer"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "created_at": {
+                  "type": "string"
+                },
+                "paid_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          },
+          "products": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          }
+        }
+      },
+      "LogsResponse": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "gate": {
+            "type": "string",
+            "example": "LOGS"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "public",
+              "admin"
+            ]
+          },
+          "stats": {
+            "type": "object",
+            "properties": {
+              "available": {
+                "type": "boolean"
+              },
+              "in": {
+                "type": "object"
+              },
+              "out": {
+                "type": "object"
+              },
+              "tracks": {
+                "type": "object"
+              },
+              "agents": {
+                "type": "object",
+                "description": "공개 범위에서는 external 만 포함"
+              },
+              "revenue": {
+                "type": "object"
+              },
+              "defense": {
+                "type": "object"
+              },
+              "totals": {
+                "type": "object"
+              }
+            }
+          },
+          "logs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "ts": {
+                  "type": "string"
+                },
+                "direction": {
+                  "type": "string"
+                },
+                "agent_id": {
+                  "type": "string"
+                },
+                "client": {
+                  "type": "string"
+                },
+                "target": {
+                  "type": "string"
+                },
+                "destination": {
+                  "type": "string"
+                },
+                "verdict": {
+                  "type": "string"
+                },
+                "track": {
+                  "type": "string"
+                },
+                "agent_type": {
+                  "type": "string"
+                },
+                "toll_krw": {
+                  "type": "integer"
+                },
+                "toll_status": {
+                  "type": "string"
+                },
+                "score": {
+                  "type": "integer"
+                },
+                "ticket_id": {
+                  "type": "string"
+                },
+                "receipt_id": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "query": {
+            "type": "object"
+          },
+          "generated_at": {
+            "type": "string"
+          }
+        }
+      },
+      "PrePayRequest": {
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "결제 대상 URL (판매·결제 페이지). payload 만 보낼 때는 생략할 수 있습니다."
+          },
+          "payload": {
+            "type": "string",
+            "maxLength": 5000,
+            "description": "송금 요구 텍스트(메시지·문자 내용). url 없이 이것만 보낼 수 있으며, 이 경우 경량 검사(FAST)로 판정하고 APPROVE 는 내지 않습니다."
+          },
+          "amount": {
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "결제 금액(원). 예: 320000 또는 \"320,000원\" 또는 \"12만원\""
+          },
+          "payment_method": {
+            "type": "string",
+            "enum": [
+              "card",
+              "escrow",
+              "mobile",
+              "bank_transfer",
+              "cash",
+              "crypto",
+              "gift_card",
+              "other"
+            ],
+            "description": "결제 수단. card(카드) · escrow(구매안전) · mobile(간편결제) · bank_transfer(계좌이체·무통장) · cash(현금) · crypto(가상자산) · gift_card(상품권)"
+          },
+          "merchant": {
+            "type": "string",
+            "description": "판매자·상호 (선택). 브랜드 사칭 대조에 사용"
+          },
+          "memo": {
+            "type": "string",
+            "description": "결제 목적 메모 (선택)"
+          },
+          "agent_id": {
+            "type": "string"
+          },
+          "api_key": {
+            "type": "string",
+            "description": "통행 키 (x-grace-key). 외부 AI는 grace_ext_…"
+          }
+        },
+        "description": "url 또는 payload 중 하나는 필수입니다. 중범죄(온라인 도박·성매매·성착취·인신매매) 신호는 점수 계산 없이 risk_score 100 · BLOCK 으로 즉시 차단됩니다."
+      },
+      "PrePayResponse": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "gate": {
+            "type": "string",
+            "const": "PREPAY"
+          },
+          "decision": {
+            "type": "string",
+            "enum": [
+              "APPROVE",
+              "WARN",
+              "BLOCK"
+            ],
+            "description": "APPROVE(승인) · WARN(주의·조건부 결제) · BLOCK(차단·결제 중단 권고)"
+          },
+          "decision_ko": {
+            "type": "string"
+          },
+          "payment_allowed": {
+            "type": "boolean",
+            "description": "BLOCK 이면 false — 결제를 진행하면 안 됩니다."
+          },
+          "risk_score": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "높을수록 위험"
+          },
+          "risk_level": {
+            "type": "string",
+            "enum": [
+              "low",
+              "medium",
+              "high"
+            ]
+          },
+          "hard_block": {
+            "type": "boolean",
+            "description": "중범죄(도박·성매매·인신매매) 즉시 차단 여부 — true 면 risk_score 100 고정"
+          },
+          "hard_block_reasons": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "sample": {
+                  "type": "string"
+                },
+                "category": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "hb_gambling_site · hb_sex_trafficking"
+          },
+          "trust_score": {
+            "type": "integer"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "recommended_action": {
+            "type": "string",
+            "description": "카드·에스크로 권고 또는 결제 중단 사유"
+          },
+          "agent": {
+            "type": "object",
+            "description": "AI 에이전트용 지시 — recommended_action(allow/verify/block) · instruction · must_not[]"
+          },
+          "alternatives": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "target": {
+            "type": "object",
+            "properties": {
+              "url": {
+                "type": "string"
+              },
+              "final_url": {
+                "type": "string"
+              },
+              "final_host": {
+                "type": "string"
+              },
+              "root_domain": {
+                "type": "string"
+              },
+              "https": {
+                "type": "boolean"
+              },
+              "hops": {
+                "type": "integer"
+              },
+              "shortener": {
+                "type": "boolean"
+              },
+              "redirect_chain": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "payment": {
+            "type": "object",
+            "properties": {
+              "method": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "method_label": {
+                "type": "string"
+              },
+              "reversible": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "amount_krw": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "amount_band": {
+                "type": "string"
+              },
+              "merchant": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "page_supports": {
+                "type": "object",
+                "properties": {
+                  "card": {
+                    "type": "boolean"
+                  },
+                  "pg": {
+                    "type": "boolean"
+                  },
+                  "escrow": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "source": {
+                  "type": "string"
+                },
+                "code": {
+                  "type": "string"
+                },
+                "category": {
+                  "type": "string"
+                },
+                "weight": {
+                  "type": "integer"
+                },
+                "importance": {
+                  "type": "integer"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "detail": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "checks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "ok": {
+                  "type": "boolean"
+                },
+                "label": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "evidence": {
+            "type": "object"
+          },
+          "prepay_ticket": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "APPROVE/WARN 에 발급되는 서명 티켓 (BLOCK 은 null)"
+          },
+          "billing": {
+            "$ref": "#/components/schemas/Billing"
+          },
+          "guides": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "meta": {
+            "type": "object"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "url",
+              "url+payload",
+              "payload"
+            ]
+          }
+        }
+      },
+      "CreditResponse": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "gate": {
+            "type": "string",
+            "enum": [
+              "CREDIT"
+            ]
+          },
+          "credit": {
+            "type": "object",
+            "properties": {
+              "agent_id": {
+                "type": "string"
+              },
+              "known": {
+                "type": "boolean",
+                "description": "GRACE 기록이 있는 에이전트인지"
+              },
+              "score": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000
+              },
+              "grade": {
+                "type": "string",
+                "enum": [
+                  "AAA",
+                  "AA",
+                  "A",
+                  "BBB",
+                  "BB",
+                  "B",
+                  "F"
+                ]
+              },
+              "grade_label": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "trusted",
+                  "normal",
+                  "watch",
+                  "blocked"
+                ]
+              },
+              "blacklisted": {
+                "type": "boolean"
+              },
+              "blacklist_reason": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "blacklist_reason_ko": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "verified": {
+                "type": "boolean"
+              },
+              "kya_level": {
+                "type": "string",
+                "enum": [
+                  "L0",
+                  "L1",
+                  "L2",
+                  "L3"
+                ]
+              },
+              "kya_label": {
+                "type": "string"
+              },
+              "entry_allowed": {
+                "type": "boolean",
+                "description": "false 면 블랙리스트(F) — 거래·공증 입구 차단"
+              },
+              "stats": {
+                "type": "object",
+                "description": "in_pass · in_block · prepay_approve · prepay_block · defense_blocks · hard_blocks · notary_count · reports_negative 등 누적 카운터"
+              },
+              "recent_events": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                },
+                "description": "최근 이력 (kind · label · delta · score_after · at)"
+              }
+            }
+          },
+          "billing": {
+            "type": "object",
+            "description": "toll_krw · toll_status · balance_krw · trial_remaining"
+          }
+        },
+        "required": [
+          "ok",
+          "gate",
+          "credit"
+        ]
+      },
+      "CreditReportRequest": {
+        "type": "object",
+        "required": [
+          "subject"
+        ],
+        "properties": {
+          "subject": {
+            "type": "string",
+            "description": "신고 대상 agent_id"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "negative",
+              "positive"
+            ],
+            "description": "기본 negative"
+          },
+          "code": {
+            "type": "string",
+            "enum": [
+              "fraud",
+              "scam",
+              "impersonation",
+              "spam",
+              "abuse",
+              "good_trade",
+              "other"
+            ]
+          },
+          "note": {
+            "type": "string",
+            "description": "사람이 읽는 설명"
+          },
+          "evidence_url": {
+            "type": "string"
+          },
+          "blacklist": {
+            "type": "boolean",
+            "description": "운영자만"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "clear_blacklist"
+            ],
+            "description": "운영자만 — 블랙리스트 해제"
+          },
+          "score": {
+            "type": "integer",
+            "description": "clear_blacklist 시 재설정 점수 (기본 650)"
+          },
+          "api_key": {
+            "type": "string",
+            "description": "신고자 통행 키 (grace_ext_…)"
+          }
+        }
+      },
+      "NotaryRequest": {
+        "type": "object",
+        "required": [
+          "agent_id",
+          "intent_summary"
+        ],
+        "properties": {
+          "agent_id": {
+            "type": "string",
+            "description": "공증을 요청하는 에이전트"
+          },
+          "intent_summary": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "합의 조건 한 줄 — 예: 등산화 189,000원 카드결제 · 3일 내 배송 · 미배송 시 전액 환불"
+          },
+          "decision": {
+            "type": "string",
+            "enum": [
+              "APPROVED",
+              "AGREED",
+              "SETTLED",
+              "DELIVERED",
+              "OTHER"
+            ],
+            "description": "기본 AGREED"
+          },
+          "counterparty_url": {
+            "type": "string",
+            "description": "상대(판매자·서비스) 주소"
+          },
+          "amount": {
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "금액"
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "KRW",
+              "USD",
+              "JPY",
+              "EUR",
+              "CNY"
+            ],
+            "description": "기본 KRW"
+          },
+          "payment_method": {
+            "type": "string",
+            "enum": [
+              "card",
+              "escrow",
+              "bank_transfer",
+              "cash",
+              "crypto",
+              "gift_card",
+              "other"
+            ]
+          },
+          "prepay_ticket": {
+            "type": "string",
+            "description": "결제 전 검문(pre-pay) 티켓 — 연결 기록"
+          },
+          "track": {
+            "type": "string",
+            "enum": [
+              "fast",
+              "slow"
+            ],
+            "description": "fast(10원) · slow(50원, 상대 사이트 검문 포함)"
+          },
+          "api_key": {
+            "type": "string"
+          }
+        }
+      },
+      "NotaryReceipt": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "gate": {
+            "type": "string",
+            "enum": [
+              "NOTARY"
+            ]
+          },
+          "receipt": {
+            "type": "object",
+            "properties": {
+              "notary_id": {
+                "type": "string",
+                "description": "ntr_…"
+              },
+              "seq": {
+                "type": "integer",
+                "description": "체인 순번"
+              },
+              "prev_notary_id": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "prev_hash": {
+                "type": "string",
+                "description": "직전 영수증의 chain_hash (첫 영수증은 제네시스)"
+              },
+              "payload_hash": {
+                "type": "string",
+                "description": "SHA-256(정규화된 청구 내용)"
+              },
+              "chain_hash": {
+                "type": "string",
+                "description": "SHA-256(prev_hash.payload_hash.notary_id.issued_at)"
+              },
+              "signature": {
+                "type": "string",
+                "description": "HMAC-SHA256(GATE_SECRET, 'notary-sig.'+chain_hash)"
+              },
+              "agent_id": {
+                "type": "string"
+              },
+              "counterparty_url": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "amount": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "currency": {
+                "type": "string"
+              },
+              "payment_method": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "prepay_ticket": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "intent_summary": {
+                "type": "string"
+              },
+              "decision": {
+                "type": "string"
+              },
+              "issued_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "track": {
+                "type": "string",
+                "enum": [
+                  "FAST",
+                  "SLOW"
+                ]
+              },
+              "counterparty_check": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "description": "SLOW 일 때 상대 사이트 검문 결과"
+              }
+            }
+          },
+          "verify": {
+            "type": "object",
+            "description": "검증 URL·무료 여부"
+          },
+          "billing": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "ok",
+          "gate",
+          "receipt"
+        ]
+      },
+      "NotaryVerifyResponse": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "gate": {
+            "type": "string",
+            "enum": [
+              "NOTARY"
+            ]
+          },
+          "valid": {
+            "type": "boolean"
+          },
+          "tampered": {
+            "type": "boolean"
+          },
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "VALID",
+              "INVALID"
+            ]
+          },
+          "verdict_ko": {
+            "type": "string"
+          },
+          "checks": {
+            "type": "object",
+            "properties": {
+              "payload_hash_intact": {
+                "type": "boolean"
+              },
+              "chain_hash_intact": {
+                "type": "boolean"
+              },
+              "signature_valid": {
+                "type": "boolean"
+              },
+              "chain_linked": {
+                "type": "boolean"
+              },
+              "chain_note": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          "claim_check": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "제시한 amount·counterparty_url·decision 이 원문과 같은지"
+          },
+          "receipt": {
+            "type": "object",
+            "description": "원문 영수증(발급 주체 내부 등급은 노출하지 않음)"
+          }
+        },
+        "required": [
+          "ok",
+          "gate",
+          "valid"
+        ]
+      }
+    }
+  }
+}

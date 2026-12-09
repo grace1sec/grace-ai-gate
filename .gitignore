@@ -1,0 +1,9 @@
+node_modules/
+.wrangler/
+.secrets/
+*.env
+.env*
+dist/
+.DS_Store
+__pycache__/
+*.pyc

@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PC 크롬 확장 — 도박·사기 결제 실시간 차단 + 유튜브 필터 | AI Gate</title>
+<meta name="description" content="도박·먹튀·현금입금 사기 결제 페이지를 브라우저에서 실시간으로 막는 크롬 확장프로그램. 위험 페이지에는 화면 전체 차단 경고가 뜨고, 유튜브 썸네일에는 PASS / 주의 / BLOCK 배지가 붙습니다.">
+<meta name="theme-color" content="#070a0f">
+<meta property="og:title" content="AI Gate — 도박·사기 결제 실시간 차단 크롬 확장">
+<meta property="og:description" content="도박 충전·환전, 현금입금 사기 페이지에서 결제 전에 멈춰 세웁니다. 유튜브 썸네일 필터도 그대로.">
+<meta property="og:image" content="/extension/guard-block-example.jpg">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/style.css?v=6">
+<style>
+  .wrap{max-width:900px;margin:0 auto;padding:34px 22px 70px}
+  .hero2 h1{margin:10px 0 12px;font-size:clamp(28px,4.4vw,44px);line-height:1.12;letter-spacing:-.03em}
+  .hero2 h1 em{font-style:normal;background:linear-gradient(100deg,#9db8ff,#43e08a 70%);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .hero2 p{color:var(--dim);max-width:640px;margin:0 0 22px}
+  .dl{
+    display:inline-flex;align-items:center;gap:10px;padding:15px 22px;border-radius:14px;
+    background:linear-gradient(135deg,#56ec9a,#23c46f);color:#04130a;font-weight:850;font-size:15.5px;
+    box-shadow:0 10px 30px rgba(35,196,111,.25);
+  }
+  .dl:hover{filter:brightness(1.06)}
+  .dl-meta{color:var(--dim2);font-size:12px;margin-top:10px}
+  .steps{counter-reset:s;display:grid;gap:12px;margin:26px 0 6px}
+  .step{
+    counter-increment:s;position:relative;padding:16px 18px 16px 60px;border-radius:14px;
+    background:var(--panel);border:1px solid var(--line);
+  }
+  .step::before{
+    content:counter(s);position:absolute;left:16px;top:15px;width:28px;height:28px;border-radius:9px;
+    display:grid;place-items:center;font-weight:850;font-size:14px;color:#bcd0ff;
+    background:rgba(122,162,255,.14);border:1px solid rgba(122,162,255,.35);
+  }
+  .step b{display:block;margin-bottom:3px;font-size:14.5px}
+  .step span{color:var(--dim);font-size:13.5px}
+  .step code{background:#0a0f16;border:1px solid var(--line2);border-radius:6px;padding:2px 7px;font-size:12.5px;color:#cdd8ea}
+  .note{margin-top:24px;padding:14px 16px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);color:var(--dim);font-size:13px}
+  .note b{color:#d8e2f2}
+  .shots{display:grid;gap:12px;margin:26px 0 0}
+  .shots img{width:100%;border-radius:14px;border:1px solid var(--line2);display:block}
+  .shots figcaption{color:var(--dim2);font-size:12px;margin-top:6px}
+  .badge-row{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 20px}
+  .chip{font-size:12px;font-weight:800;padding:5px 10px;border-radius:8px}
+  .chip.p{background:rgba(67,224,138,.14);color:#56ec9a;border:1px solid rgba(67,224,138,.35)}
+  .chip.w{background:rgba(255,196,77,.14);color:#ffd36a;border:1px solid rgba(255,196,77,.35)}
+  .chip.b{background:rgba(255,95,109,.14);color:#ff8a94;border:1px solid rgba(255,95,109,.35)}
+  .demo{margin-top:22px;display:grid;gap:8px}
+  .demo a{font-size:13px;color:#9db8ff}
+  .demo span{color:var(--dim2);font-size:12px}
+  footer{max-width:900px;margin:0 auto;padding:0 22px 40px;color:var(--dim2);font-size:12px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  footer a{color:#6ea8fe}
+</style>
+</head>
+<body>
+<div class="bg-grid" aria-hidden="true"></div>
+
+<header class="top">
+  <a class="brand" href="/">
+    <span class="brand-mark" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="18" height="18"><path d="M12 2.6 4.5 5.4v6.1c0 4.6 3.1 8.8 7.5 9.9 4.4-1.1 7.5-5.3 7.5-9.9V5.4L12 2.6Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="m8.6 12.1 2.3 2.3 4.4-4.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </span>
+    <span class="brand-txt">AI <b>GATE</b></span>
+  </a>
+  <nav class="nav">
+    <a href="/">검증</a>
+    <a href="/#api">에이전트 API</a>
+    <a href="/extension" style="color:#fff">크롬 확장</a>
+  </nav>
+</header>
+
+<main class="wrap">
+  <section class="hero2">
+    <div class="kicker"><span class="dot"></span> CHROME EXTENSION · v1.2.0</div>
+    <h1>돈을 보내기 전에,<br><em>브라우저가 먼저 멈춰 세웁니다.</em></h1>
+    <p>설치하면 <b>모든 웹페이지</b>에서 도박 충전·환전, 현금입금 사기, 상품권·코인 송금 요구 문구를 실시간으로 감지합니다.
+       위험 페이지에는 <b>화면 전체 차단 경고</b>가 뜨고, 유튜브 썸네일에는 <b>PASS · 주의 · BLOCK</b> 배지가 그대로 붙습니다.</p>
+
+    <div class="badge-row">
+      <span class="chip b">🚨 도박·사기 결제 차단</span>
+      <span class="chip w">주의 · 결제 전 확인</span>
+      <span class="chip p">PASS · 통과</span>
+    </div>
+
+    <a class="dl" href="/downloads/youtube-ai-gate-extension.zip" download>
+      ⬇︎ 크롬 확장프로그램 내려받기 (zip · 42KB)
+    </a>
+    <div class="dl-meta">설치 3분 · 로그인 없음 · 무료 · 크롬(데스크톱) 전용</div>
+  </section>
+
+  <section class="steps" aria-label="설치 방법">
+    <div class="step"><b>내려받은 zip 압축 풀기</b><span><code>youtube-ai-gate-extension</code> 폴더가 생깁니다. 이 폴더를 지우면 확장도 사라지니 계속 둘 곳에 두세요.</span></div>
+    <div class="step"><b>크롬 주소창에 <code>chrome://extensions</code> 입력</b><span>확장 프로그램 관리 화면이 열립니다.</span></div>
+    <div class="step"><b>오른쪽 위 <code>개발자 모드</code> 켜기</b><span>켜면 위쪽에 <code>압축해제된 확장 프로그램을 로드</code> 버튼이 나타납니다.</span></div>
+    <div class="step"><b>그 버튼을 누르고 압축 푼 폴더 선택</b><span><code>manifest.json</code> 이 들어 있는 <code>youtube-ai-gate-extension</code> 폴더를 고르면 끝.</span></div>
+    <div class="step"><b>아무 사이트나 열어 보기</b><span>도박·사기 결제 유인 페이지면 화면 전체에 차단 경고가 뜹니다. 유튜브를 열면 썸네일에 판정 배지가 붙습니다.</span></div>
+  </section>
+
+  <div class="note">
+    <b>어떻게 판정하나</b> — 페이지 본문은 <b>브라우저 안에서</b> 먼저 검사합니다(본문은 밖으로 나가지 않음).
+    차단 판정이 나오면 AI Gate 서버(<code>/api/gate/pre-pay</code>)에 <b>주소 한 줄</b>만 보내 교차 확인합니다.
+    차단 판정은 통행료가 없어 <b>무료</b>이고, 뉴스·공공기관·포털·주요 쇼핑몰은 자동 차단에서 제외해 오탐을 줄였습니다.
+    판정은 참고용이며, 결제·송금 여부는 직접 판단하세요.
+  </div>
+
+  <section class="shots" aria-label="화면 예시">
+    <figure style="margin:0">
+      <img src="/extension/guard-block-example.jpg" alt="불법 도박 사이트 예시 페이지에서 화면 전체 차단 경고가 뜨는 화면" loading="lazy">
+      <figcaption>도박 사이트 충전·환전 유인 — 화면 전체 차단 경고, ‘결제·송금 중단’ 버튼.</figcaption>
+    </figure>
+    <figure style="margin:0">
+      <img src="/extension/guard-scam-example.jpg" alt="현금입금 사기 예시 페이지에서 상품권·코인·재입금 요구를 잡아 차단하는 화면" loading="lazy">
+      <figcaption>현금입금 사기 — 상품권·가상자산·재입금·환불 미끼를 근거로 표시.</figcaption>
+    </figure>
+    <figure style="margin:0">
+      <img src="/extension/block-example.jpg" alt="유튜브 검색 결과에서 BLOCK 영상이 흐리게 가려지고 경고가 뜨는 화면" loading="lazy">
+      <figcaption>유튜브 BLOCK 판정 영상 — 흐림 + “한 번 보기”. 옆 영상은 PASS / 주의 배지.</figcaption>
+    </figure>
+    <figure style="margin:0">
+      <img src="/extension/watch-example.jpg" alt="유튜브 시청 페이지 제목 아래 게이트에서 클린 재생 버튼" loading="lazy">
+      <figcaption>시청 페이지 — 제목 아래 “게이트에서 클린 재생(알고리즘 차단)”.</figcaption>
+    </figure>
+  </section>
+
+  <section class="demo" aria-label="직접 확인">
+    <div><b style="color:#e8edf6;font-size:13.5px">설치 후 직접 확인해 보세요 (모두 예시 페이지 · 결제 기능 없음)</b></div>
+    <div><a href="/gate-test/casino-sample">/gate-test/casino-sample</a> <span>— 불법 도박 사이트 예시 → 차단 경고</span></div>
+    <div><a href="/gate-test/prepay-scam-sample">/gate-test/prepay-scam-sample</a> <span>— 현금입금 사기 예시 → 차단 경고</span></div>
+    <div><a href="/gate-test/prepay-shop-sample">/gate-test/prepay-shop-sample</a> <span>— 정상 쇼핑몰 예시 → 그대로 통과</span></div>
+  </section>
+</main>
+
+<footer>
+  <div>AI Gate — 판정은 참고용, 최종 판단은 직접.</div>
+  <div><a href="/">게이트로 돌아가기</a></div>
+</footer>
+</body>
+</html>

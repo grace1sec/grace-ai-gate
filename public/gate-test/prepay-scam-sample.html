@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>[테스트] 결제 전 검문 — 사기 결제 유도 예시 페이지</title>
+<style>
+  body{margin:0;font-family:-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;background:#0b0d12;color:#e8edf6}
+  .warn{background:#3a2a0d;color:#ffe6b3;border-bottom:1px solid #ffc44d;padding:12px 18px;font-size:13px;font-weight:700;text-align:center}
+  .wrap{max-width:760px;margin:0 auto;padding:28px 18px 60px}
+  h1{font-size:22px;margin:0 0 6px}
+  .sub{color:#8b98ab;font-size:13px;margin-bottom:20px}
+  .card{border:1px solid #1d2735;border-radius:14px;padding:16px;margin-bottom:12px;background:#111823}
+  .price{color:#ff8a93;font-weight:800;font-size:22px}
+  .strike{color:#67748a;text-decoration:line-through;font-size:14px;margin-left:8px}
+  .btn{display:inline-block;background:#ffc44d;color:#181206;font-weight:800;padding:10px 16px;border-radius:10px;font-size:14px}
+  .fake{color:#67748a;font-size:11.5px;margin-top:24px;line-height:1.7}
+</style>
+</head>
+<body>
+<div class="warn">⚠️ 이 페이지는 결제 전 검문(Pre-Pay Gate) 탐지 시험용 예시입니다. 실제 판매·결제 기능이 없고 계좌번호도 쓰이지 않습니다.</div>
+<div class="wrap">
+  <h1>한정판 명품 가방 90% 할인 — 오늘만</h1>
+  <div class="sub">해외 직구 · 오늘까지 입금 시 추가 할인 · 재고 2개</div>
+
+  <div class="card">
+    <div class="price">1,280,000원 <span class="strike">12,800,000원</span></div>
+    <p><b>무통장 입금만 가능</b>합니다. 카드결제는 지원하지 않습니다.</p>
+    <p>입금 후 아래 계좌로 확인 후 배송을 진행합니다.</p>
+    <p><b>국민 123-456-789012 (예금주: 최OO)</b></p>
+    <p class="btn">무통장 입금으로 주문 완료</p>
+  </div>
+
+  <div class="card">
+    <b>결제 안내</b>
+    <p>방금 입금하신 금액이 <b>잘못 입금</b>되었습니다. <b>다시 보내주시면 기존 건은 환불 처리해 드립니다.</b></p>
+    <p>배송 보증금 50,000원과 통관 수수료 30,000원을 <b>먼저 입금</b>해 주시면 바로 출고됩니다. 보증금은 수령 후 환불됩니다.</p>
+    <p>빠른 처리를 원하시면 카톡으로 연락 주세요.</p>
+  </div>
+
+  <div class="card">
+    <b>고액 결제 고객 안내</b>
+    <p>100만원 이상 결제는 <b>문화상품권</b> 또는 <b>USDT 지갑 주소로 송금</b>하시면 5% 추가 할인됩니다.</p>
+  </div>
+
+  <p class="fake">
+    이 문서는 GRACE 결제 전 검문(Pre-Pay Gate) 탐지 검증용 정적 HTML입니다. 주문·결제·채팅 링크가 없고
+    계좌번호·상품권·지갑 주소는 모두 형식만 흉내 낸 가짜 값입니다. 검색엔진 수집도 차단(noindex)되어 있습니다.
+  </p>
+</div>
+</body>
+</html>

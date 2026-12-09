@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI Gate</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header class="head">
+    <div class="logo">🛡️</div>
+    <div class="head-txt">
+      <h1>AI Gate</h1>
+      <p>도박·사기 결제 차단 · 유튜브 필터 <span id="version" class="ver"></span></p>
+    </div>
+  </header>
+
+  <section class="toggles">
+    <label class="row">
+      <span>
+        <b>일반 웹 결제·도박 차단</b>
+        <small>쇼핑몰·커뮤니티·링크에서 송금 유인을 실시간 감지</small>
+      </span>
+      <input type="checkbox" id="guardEnabled" class="switch">
+    </label>
+  </section>
+
+  <section class="panel">
+    <div class="panel-title">지금 페이지 <span id="guardHost" class="note"></span></div>
+    <div id="guardVerdict" class="verdict unknown">확인 중…</div>
+    <div id="guardReasons" class="reasons"></div>
+    <div id="guardServer" class="srv"></div>
+  </section>
+
+  <div class="actions guard-actions">
+    <button id="guardCheck" class="primary">🔎 이 페이지 정밀 검사 (AI Gate)</button>
+    <button id="guardShow" class="ghost">차단 경고 다시 보기</button>
+  </div>
+
+  <section class="panel">
+    <div class="panel-title">오늘 차단 기록</div>
+    <div id="guardStats" class="stats">기록 없음</div>
+  </section>
+
+  <div class="divider"><span>유튜브 필터</span></div>
+
+  <section class="toggles">
+    <label class="row">
+      <span>
+        <b>유튜브 썸네일 배지</b>
+        <small>PASS · 주의 · BLOCK 판정을 썸네일에 표시</small>
+      </span>
+      <input type="checkbox" id="enabled" class="switch">
+    </label>
+    <label class="row">
+      <span>
+        <b>BLOCK 영상 자동 가리기</b>
+        <small>흐림 + “한 번 보기” 버튼으로 가림</small>
+      </span>
+      <input type="checkbox" id="hideBlocked" class="switch">
+    </label>
+  </section>
+
+  <section class="panel">
+    <div class="panel-title">유튜브 현재 페이지 <span id="tabNote" class="note"></span></div>
+    <div id="pageStats" class="stats">확인 중…</div>
+    <div id="dayStats" class="day">오늘 검사 기록 없음</div>
+  </section>
+
+  <div class="actions">
+    <button id="openGate" class="ghost">🛡️ 현재 탭 게이트로 열기</button>
+    <button id="rescan" class="ghost">유튜브 이 페이지 다시 검사</button>
+  </div>
+
+  <footer class="foot">
+    <a href="https://grace1sec.com" target="_blank" rel="noopener">grace1sec.com</a>
+    <span>판정은 참고용 · 최종 판단은 직접</span>
+  </footer>
+
+  <script src="popup.js"></script>
+</body>
+</html>

@@ -1,0 +1,25 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.grace1sec/grace-ai-gate",
+  "title": "GRACE AI Gate — IN & OUT",
+  "description": "Trust gate for AI agents: Korean fraud, gambling, phishing, medical-claim and YouTube checks.",
+  "version": "1.0.0",
+  "websiteUrl": "https://grace1sec.com",
+  "repository": {
+    "url": "https://github.com/grace1sec/grace-ai-gate",
+    "source": "github"
+  },
+  "icons": [
+    {
+      "src": "https://grace1sec.com/icons/icon-192.png",
+      "mimeType": "image/png",
+      "sizes": ["192x192"]
+    }
+  ],
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://grace1sec.com/mcp"
+    }
+  ]
+}

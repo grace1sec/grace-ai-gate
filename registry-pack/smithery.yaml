@@ -1,0 +1,93 @@
+# smithery.yaml — GRACE AI Gate (remote / streamable-http server)
+#
+# NOTE (checked 2026-12-08): Smithery's current publish flow is URL-based
+# (https://smithery.ai/new → paste the public HTTPS MCP URL). Smithery no longer
+# reads smithery.yaml, so this file is kept as human- and crawler-readable
+# metadata for this repository and for directories that still parse it.
+# It contains no secrets and nothing beyond the public endpoint.
+
+name: grace-ai-gate
+namespace: grace1sec
+displayName: GRACE AI Gate — IN & OUT
+version: 1.0.0
+
+description: >-
+  Trust gate for AI agents: Korean-local fraud, gambling, phishing, medical-law
+  claims and YouTube/URL verification, with a signed IN ticket and an OUT receipt.
+
+homepage: https://grace1sec.com
+repository: https://github.com/grace1sec/grace-ai-gate
+documentation: https://grace1sec.com/llms.txt
+icon: https://grace1sec.com/icons/icon-192.png
+
+transport: streamable-http
+endpoint: https://grace1sec.com/mcp
+protocolVersions:
+  - "2025-06-18"
+  - "2025-03-26"
+  - "2024-11-05"
+
+authentication: none
+# Optional key only removes the 3-call free trial for external callers.
+optionalHeaders:
+  - name: x-grace-key
+    description: External toll key (grace_ext_…) issued by POST /api/gate/keys
+    isRequired: false
+    isSecret: true
+
+configSchema:
+  type: object
+  properties: {}
+  additionalProperties: false
+
+tools:
+  - name: gate_in
+    description: >-
+      Check a URL or text before delivery. PASS/CAUTION returns a signed gate_ticket
+      (default 15 min); BLOCK returns no ticket.
+    input:
+      target_url: string (URL or YouTube video id)
+      payload: string (text to scan when no URL)
+      intent: string
+      track: auto | fast | slow
+      api_key: string (optional)
+      ttl_s: integer (30–3600, default 900)
+  - name: gate_out
+    description: >-
+      Present the full ticket and a destination to the OUT gate; returns a signed
+      receipt (receipt_id) once signature, expiry and block history pass.
+    input:
+      gate_ticket_id: string (gt1.<payload>.<sig>, required)
+      destination: user_delivery | external_api | clean_player | agent_to_agent | storage | other
+      agent_id: string
+      label: string
+  - name: gate_status
+    description: Verify a ticket, read key balance, and read IN/OUT/DEFENSE statistics.
+    input:
+      ticket: string (optional)
+      api_key: string (optional)
+
+pricing:
+  currency: KRW
+  out_gate: free
+  owner_vip: { fast: 0, slow: 0 }
+  partner: { fast: 0, slow: 10 }
+  external: { fast: 10, slow: 50 }
+  externalWithoutKey: { freeCalls: 3 }
+
+tags:
+  - mcp
+  - mcp-server
+  - remote-mcp
+  - ai-agents
+  - trust-and-safety
+  - agent-security
+  - fraud-detection
+  - phishing
+  - gambling
+  - content-moderation
+  - korea
+  - youtube
+  - url-verification
+  - a2a
+  - openapi

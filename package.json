@@ -1,0 +1,30 @@
+{
+  "name": "grace-ai-gate",
+  "version": "1.0.0",
+  "private": true,
+  "description": "GRACE AI Gate — a trust gate for AI agents: IN/OUT tickets, pre-payment checks, KYA credit and a hash-chained notary. Chrome extension, public site and MCP registry metadata.",
+  "homepage": "https://grace1sec.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/grace1sec/grace-ai-gate.git"
+  },
+  "bugs": {
+    "url": "https://github.com/grace1sec/grace-ai-gate/issues"
+  },
+  "keywords": [
+    "mcp",
+    "mcp-server",
+    "ai-agents",
+    "trust-and-safety",
+    "fraud-detection",
+    "phishing",
+    "korea",
+    "chrome-extension"
+  ],
+  "scripts": {
+    "build:extension": "python3 build-extension-zip.py",
+    "mcp:validate": "mcp-publisher validate registry-pack/server.json",
+    "mcp:publish": "cd registry-pack && mcp-publisher publish"
+  },
+  "license": "UNLICENSED"
+}

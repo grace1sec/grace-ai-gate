@@ -1,0 +1,155 @@
+/* ══════════════════════════════════════════════════════════════════════
+   YouTube AI Gate — content styles
+   ══════════════════════════════════════════════════════════════════════ */
+
+.ytg-thumb { position: relative; }
+
+/* ── 배지 ─────────────────────────────────────────────────────────── */
+.ytg-badge {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 2050;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 7px;
+  border-radius: 7px;
+  font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", Roboto, sans-serif;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .2px;
+  line-height: 1.25;
+  white-space: nowrap;
+  color: #fff;
+  background: rgba(10, 12, 16, .82);
+  backdrop-filter: blur(4px);
+  border: 1px solid rgba(255, 255, 255, .18);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .45);
+  cursor: pointer;
+  user-select: none;
+  transition: transform .12s ease, filter .12s ease;
+}
+.ytg-badge:hover { transform: translateY(-1px); filter: brightness(1.15); }
+
+.ytg-badge.ytg-pass {
+  color: #0a2a17;
+  background: linear-gradient(135deg, #56ec9a, #23c46f);
+  border-color: rgba(255, 255, 255, .35);
+}
+.ytg-badge.ytg-caution {
+  color: #2a1d00;
+  background: linear-gradient(135deg, #ffd36a, #f0a81e);
+  border-color: rgba(255, 255, 255, .35);
+}
+.ytg-badge.ytg-block {
+  color: #fff;
+  background: linear-gradient(135deg, #ff6b78, #d92b3d);
+  border-color: rgba(255, 255, 255, .28);
+}
+.ytg-badge.ytg-pending,
+.ytg-badge.ytg-unknown {
+  color: #c9d2e0;
+  background: rgba(28, 32, 40, .85);
+  border-color: rgba(255, 255, 255, .14);
+  font-weight: 700;
+}
+.ytg-badge.ytg-lg { font-size: 12.5px; padding: 5px 10px; border-radius: 9px; }
+
+/* ── BLOCK 오버레이 ───────────────────────────────────────────────── */
+.ytg-blur img {
+  filter: blur(16px) brightness(.45) saturate(.7);
+  transform: scale(1.04);
+  transition: filter .18s ease;
+}
+.ytg-blur ytd-thumbnail,
+.ytg-blur #thumbnail-container { border-radius: 12px; }
+
+.ytg-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 2040;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 10px;
+  background: radial-gradient(circle at 50% 40%, rgba(30, 4, 8, .35), rgba(10, 2, 4, .72));
+  border-radius: inherit;
+  cursor: default;
+}
+.ytg-overlay-inner { display: grid; gap: 4px; justify-items: center; }
+.ytg-overlay-title {
+  font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", Roboto, sans-serif;
+  font-size: 13px;
+  font-weight: 800;
+  color: #fff;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, .7);
+}
+.ytg-overlay-sub {
+  font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", Roboto, sans-serif;
+  font-size: 11px;
+  color: #ffc9ce;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, .7);
+}
+.ytg-see {
+  margin-top: 5px;
+  font: inherit;
+  font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", Roboto, sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  color: #fff;
+  background: rgba(255, 255, 255, .14);
+  border: 1px solid rgba(255, 255, 255, .38);
+  border-radius: 999px;
+  padding: 5px 12px;
+  cursor: pointer;
+}
+.ytg-see:hover { background: rgba(255, 255, 255, .26); }
+
+/* 한 번 보기 → 흐림 해제 */
+.ytg-thumb.ytg-revealed > .ytg-overlay { display: none; }
+.ytg-thumb.ytg-revealed img { filter: none; transform: none; }
+
+/* ── 시청 페이지 바 ───────────────────────────────────────────────── */
+.ytg-watchbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(20, 23, 30, .06);
+  border: 1px solid rgba(120, 130, 150, .28);
+}
+html[dark] .ytg-watchbar,
+[dark] .ytg-watchbar {
+  background: rgba(255, 255, 255, .05);
+  border-color: rgba(255, 255, 255, .14);
+}
+.ytg-watchbar .ytg-badge {
+  position: static;
+  top: auto;
+  right: auto;
+  cursor: default;
+}
+.ytg-clean-btn {
+  font: inherit;
+  font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", Roboto, sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  color: #0a2a17;
+  background: linear-gradient(135deg, #56ec9a, #23c46f);
+  border: none;
+  border-radius: 8px;
+  padding: 6px 11px;
+  cursor: pointer;
+}
+.ytg-clean-btn:hover { filter: brightness(1.08); }
+
+/* 꺼짐 상태 */
+html.ytg-off .ytg-badge,
+html.ytg-off .ytg-overlay,
+html.ytg-off .ytg-watchbar { display: none !important; }
+html.ytg-off .ytg-blur img { filter: none !important; transform: none !important; }

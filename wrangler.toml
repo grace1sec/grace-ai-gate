@@ -1,0 +1,5 @@
+# Cloudflare Pages — static site only (public/).
+# Set your own project name; deploy with: wrangler pages deploy public --project-name <your-project>
+name = "grace-ai-gate"
+compatibility_date = "2026-12-08"
+pages_build_output_dir = "public"

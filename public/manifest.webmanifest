@@ -1,0 +1,44 @@
+{
+  "id": "/",
+  "name": "AI Gate — 유튜브·의심 링크 게이트",
+  "short_name": "AI Gate",
+  "description": "유튜브 링크·일반 웹 링크를 넣으면 실제로 읽고 판정합니다. 단축URL 목적지 추적, 도메인 나이 조회, 도박·피싱·사기 쇼핑몰 패턴 검사.",
+  "lang": "ko",
+  "dir": "ltr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait-primary",
+  "background_color": "#070a0f",
+  "theme_color": "#070a0f",
+  "categories": ["utilities", "productivity", "news"],
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ],
+  "share_target": {
+    "action": "/",
+    "method": "GET",
+    "enctype": "application/x-www-form-urlencoded",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "url": "url"
+    }
+  },
+  "shortcuts": [
+    {
+      "name": "노안 안경 검색",
+      "short_name": "노안 안경",
+      "url": "/?q=%EB%85%B8%EC%95%88%20%EC%95%88%EA%B2%BD"
+    },
+    {
+      "name": "주식 급등주 검색",
+      "short_name": "급등주",
+      "url": "/?q=%EC%A3%BC%EC%8B%9D%20%EA%B8%89%EB%93%B1%EC%A3%BC"
+    }
+  ]
+}

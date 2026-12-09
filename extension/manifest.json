@@ -1,0 +1,40 @@
+{
+  "manifest_version": 3,
+  "name": "AI Gate — 도박·사기 결제 실시간 차단 + 유튜브 필터",
+  "short_name": "AI Gate",
+  "version": "1.2.0",
+  "description": "도박·사기 결제 페이지를 실시간으로 막고(차단 경고), 유튜브 썸네일에는 AI 게이트 판정(PASS / 주의 / BLOCK) 배지를 붙입니다.",
+  "permissions": ["storage", "activeTab"],
+  "host_permissions": ["https://grace1sec.com/*", "https://*.grace1sec.com/*", "https://grace1sec.kr/*", "https://*.grace1sec.kr/*"],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://www.youtube.com/*"],
+      "js": ["content.js"],
+      "css": ["styles.css"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["http://*/*", "https://*/*"],
+      "exclude_matches": ["https://www.youtube.com/*", "https://m.youtube.com/*"],
+      "js": ["guard.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "AI Gate",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
+}
